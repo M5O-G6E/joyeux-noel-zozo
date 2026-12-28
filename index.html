@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Le jeu des mondes</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Notre jeu">
+<style>body{margin:0;height:100dvh;display:grid;place-content:center;gap:16px;justify-items:center;background:#6b1f45;color:#fff4e0;font:700 20px/1.4 system-ui,sans-serif;text-align:center;padding:24px}progress{width:220px;height:14px;accent-color:#ffb93b}</style>
+</head>
+<body>
+<div id="t" role="status">On prépare la voiture...</div><progress id="p" max="1" value="0"></progress>
+<script>
+// Le jeu (jeu.bin) est chiffré. La clé se trouve seulement dans le lien, après le #.
+// Cette partie du lien n'est jamais envoyée au serveur.
+(async () => {
+  const t = document.getElementById("t"), p = document.getElementById("p"), stop = m => { t.textContent = m; p.remove() };
+  let k = location.hash.slice(1);
+  try { if (k.length === 43) localStorage.setItem("cle", k); else k = localStorage.getItem("cle") || "" } catch {}
+  if (k.length !== 43) return stop("Il manque la clé. Scanne le QR code pour entrer.");
+  let r, n = 0; const m = [];
+  try {
+    r = await fetch("jeu.bin"); if (!r.ok) throw 0; const total = +r.headers.get("Content-Length") || TAILLE, l = r.body.getReader();
+    for (;;) { const { done, value } = await l.read(); if (done) break; m.push(value); n += value.length; p.value = Math.min(1, n / total) }
+  } catch { return stop("Le jeu ne se charge pas. Vérifie ta connexion et recharge la page.") }
+  try {
+    const d = new Uint8Array(await new Blob(m).arrayBuffer()), b = Uint8Array.from(atob(k.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+    const c = await crypto.subtle.importKey("raw", b, "AES-GCM", false, ["decrypt"]), h = new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: d.slice(0, 12) }, c, d.slice(12)));
+    document.open(); document.write(h); document.close();
+  } catch { try { localStorage.removeItem("cle") } catch {} stop("La clé n'est pas la bonne. Rescanne le QR code.") }
+})();
+</script>
+</body>
+</html>
